@@ -1,0 +1,11 @@
+{
+  "owner": "ingest",
+  "grain": "HOUR",
+  "timeColumn": "event_time",
+  "readyWithinMinutes": 15,
+  "startFrom": "2026-12-20",
+  "checks": [
+    {"kind": "UNIQUE", "of": "click_id"},
+    {"kind": "NOT_NULL", "of": "impression_id"}
+  ]
+}

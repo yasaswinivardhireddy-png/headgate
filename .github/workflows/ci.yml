@@ -1,0 +1,121 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BENCH: io.github.yasaswinivardhireddy.headgate.testkit.bench
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: 21, cache: maven}
+      - run: mvn -B -ntp package
+      - name: Show how much the simulation covered
+        run: grep -h -E 'crash at each|simulated lakes' testkit/target/surefire-reports/*-output.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: programs
+          path: |
+            service/target/headgate.jar
+            jobs/target/headgate-jobs.jar
+            testkit/target/headgate-testkit-1.0.0.jar
+            testkit/target/lib
+            testkit/target/native
+
+  chaos:
+    name: Kill processes
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: 21}
+      - uses: actions/download-artifact@v8
+        with: {name: programs}
+      - name: Kill the service 40 times while data arrives
+        run: java -cp "testkit/target/headgate-testkit-1.0.0.jar:testkit/target/lib/*" "$BENCH.Chaos" service/target/headgate.jar testkit/target/native 40 results/chaos.json
+      - run: (echo '```json'; cat results/chaos.json; echo '```') >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: chaos
+          path: |
+            results
+            target/chaos-logs
+
+  end-to-end:
+    name: Real engines (EMR image, Trino)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: 21}
+      - uses: actions/download-artifact@v8
+        with: {name: programs}
+      - name: Turn 5 million ad events into bills, then correct an hour
+        run: java -Xmx3g -cp "testkit/target/headgate-testkit-1.0.0.jar:testkit/target/lib/*" "$BENCH.EndToEnd" service/target/headgate.jar testkit/target/native jobs/target/headgate-jobs.jar examples results/end-to-end.json
+      - run: (echo '```json'; cat results/end-to-end.json; echo '```') >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: end-to-end
+          path: |
+            results
+            target/end-to-end-logs
+
+  benchmarks:
+    name: Benchmarks
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: 21, cache: maven}
+      - uses: actions/download-artifact@v8
+        with: {name: programs}
+      - name: Compare with building the last three days every night
+        run: java -cp "testkit/target/headgate-testkit-1.0.0.jar:testkit/target/lib/*" "$BENCH.Replay" results/replay.json
+      - name: Measure the time from the last input to the start of a job
+        run: java -cp "testkit/target/headgate-testkit-1.0.0.jar:testkit/target/lib/*" "$BENCH.Latency" service/target/headgate.jar testkit/target/native 1000 20 results/latency.json
+      - run: (for file in results/*.json; do echo "$file"; echo '```json'; cat "$file"; echo '```'; done) >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: benchmarks, path: results}
+
+  image:
+    name: Container image
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {name: programs}
+      - run: docker build -t headgate service
+      - name: It starts, and says so
+        run: |
+          docker run -d --name headgate -p 8080:8080 -e AWS_REGION=us-east-1 -e AWS_ACCESS_KEY_ID=x -e AWS_SECRET_ACCESS_KEY=x \
+            -e HEADGATE_WAREHOUSE=s3://none/warehouse -e HEADGATE_QUEUE_URL=http://localhost:1/none -e SPRING_PROFILES_ACTIVE=api headgate
+          for i in $(seq 60); do curl -fs localhost:8080/actuator/health/readiness && exit 0; sleep 1; done
+          docker logs headgate; exit 1

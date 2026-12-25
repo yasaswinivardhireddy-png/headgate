@@ -1,0 +1,22 @@
+{
+  "owner": "traffic",
+  "grain": "HOUR",
+  "timeColumn": "event_time",
+  "readyWithinMinutes": 45,
+  "startFrom": "2026-12-20",
+  "checks": [
+    {"kind": "UNIQUE", "of": "impression_id"},
+    {"kind": "ALWAYS", "of": "event_time >= impression_time"}
+  ],
+  "build": {
+    "inputs": [
+      {"dataset": "ads.clicks", "before": 1, "after": 0},
+      {"dataset": "ads.impressions", "before": 1, "after": 0}
+    ],
+    "jar": "s3://headgate-code/headgate-jobs.jar",
+    "mainClass": "io.github.yasaswinivardhireddy.headgate.jobs.ValidClicks",
+    "vcpu": 16,
+    "maxAttempts": 3,
+    "timeoutMinutes": 30
+  }
+}

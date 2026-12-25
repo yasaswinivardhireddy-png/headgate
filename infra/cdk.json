@@ -1,0 +1,3 @@
+{
+  "app": "mvn -q -f ../pom.xml -pl infra compile exec:java -Dexec.mainClass=io.github.yasaswinivardhireddy.headgate.infra.HeadgateApp"
+}

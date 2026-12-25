@@ -1,0 +1,27 @@
+spring:
+  application.name: headgate
+  # One program with two roles. In production they run and scale separately.
+  profiles.default: api,controller
+  mvc.problemdetails.enabled: true
+  jackson.default-property-inclusion: non_null
+
+server:
+  port: 8080
+  shutdown: graceful
+
+logging.level:
+  org.apache.iceberg: warn
+  org.apache.iceberg.aws.s3.S3FileIO: error # Misses Hadoop metrics, which nobody reads here.
+
+management.endpoint.health.probes.enabled: true
+
+headgate:
+  table: ${HEADGATE_TABLE:headgate}
+  queue-url: ${HEADGATE_QUEUE_URL:}
+  application: ${HEADGATE_APPLICATION:}
+  job-role: ${HEADGATE_JOB_ROLE:}
+  workgroup: ${HEADGATE_WORKGROUP:headgate}
+  warehouse: ${HEADGATE_WAREHOUSE:}
+  max-vcpu: ${HEADGATE_MAX_VCPU:400}
+  poll-millis: 2000
+  timing: {start: 30s, run: 60s, check: 15s, announce: 10s, retry: 60s, patience: 10m, term: 10s}

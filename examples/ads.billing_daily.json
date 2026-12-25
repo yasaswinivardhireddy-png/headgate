@@ -1,0 +1,22 @@
+{
+  "owner": "billing",
+  "grain": "DAY",
+  "timeColumn": "day",
+  "readyWithinMinutes": 240,
+  "startFrom": "2026-12-20",
+  "checks": [
+    {"kind": "UNIQUE", "of": "advertiser_id"},
+    {"kind": "ALWAYS", "of": "amount_micros >= 0"}
+  ],
+  "build": {
+    "inputs": [
+      {"dataset": "ads.campaign_daily", "before": 0, "after": 0},
+      {"dataset": "ads.campaigns", "before": 0, "after": 0}
+    ],
+    "jar": "s3://headgate-code/headgate-jobs.jar",
+    "mainClass": "io.github.yasaswinivardhireddy.headgate.jobs.BillingDaily",
+    "vcpu": 8,
+    "maxAttempts": 3,
+    "timeoutMinutes": 30
+  }
+}
