@@ -10,12 +10,18 @@ import io.github.yasaswinivardhireddy.headgate.model.Period;
 import io.github.yasaswinivardhireddy.headgate.model.State;
 import io.github.yasaswinivardhireddy.headgate.testkit.sim.World;
 import io.github.yasaswinivardhireddy.headgate.testkit.sim.World.Trouble;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
@@ -77,8 +83,6 @@ class SimulationTest {
         World world = world(3, Trouble.NONE, 1);
         runAndVerify(world, "no trouble");
 
-        System.out.printf("%,d jobs, %,d calls, %.0f vCPU-hours, at most %d vCPU%n", world.jobsStarted(), world.calls(),
-                world.vcpuHours(), world.mostVcpu());
         assertThat(world.jobsStarted()).isGreaterThan(50);
         assertThat(world.mostVcpu()).isLessThanOrEqualTo(LIMIT);
     }
@@ -97,7 +101,7 @@ class SimulationTest {
                 assertThat(world.crashes()).isEqualTo(1);
             }
         });
-        System.out.printf("Survived a crash at each of %,d points%n", calls * 2);
+        report("Survived a crash at each of %,d points%n", calls * 2);
     }
 
     /** Everything at once: lost and repeated events, failing jobs and queries, crashes, and instances that interleave. */
@@ -108,7 +112,16 @@ class SimulationTest {
             runAndVerify(world, "seed " + seed);
             return new long[] {1, world.jobsStarted(), world.crashes()};
         }).reduce(new long[3], (a, b) -> new long[] {a[0] + b[0], a[1] + b[1], a[2] + b[2]});
-        System.out.printf("%,d simulated lakes with %,d jobs and %,d crashes%n", totals[0], totals[1], totals[2]);
+        report("Survived %,d simulated lakes with %,d jobs and %,d crashes%n", totals[0], totals[1], totals[2]);
+    }
+
+    private static synchronized void report(String text, Object... values) {
+        try {
+            Files.writeString(Path.of("target/simulation.txt"), String.format(Locale.ROOT, text, values), StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Compares the lake with what a build from scratch would give. */

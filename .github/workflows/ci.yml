@@ -27,8 +27,7 @@ jobs:
       - uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: 21, cache: maven}
       - run: mvn -B -ntp package
-      - name: Show how much the simulation covered
-        run: grep -h -E 'crash at each|simulated lakes' testkit/target/surefire-reports/*-output.txt >> "$GITHUB_STEP_SUMMARY"
+      - run: cat testkit/target/simulation.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: programs
@@ -98,6 +97,11 @@ jobs:
         run: java -cp "testkit/target/headgate-testkit-1.0.0.jar:testkit/target/lib/*" "$BENCH.Replay" results/replay.json
       - name: Measure the time from the last input to the start of a job
         run: java -cp "testkit/target/headgate-testkit-1.0.0.jar:testkit/target/lib/*" "$BENCH.Latency" service/target/headgate.jar testkit/target/native 1000 20 results/latency.json
+      - name: Publish into a table with the metadata of a petabyte
+        run: |
+          mvn -B -ntp -q install -DskipTests -pl core,testkit -am
+          mvn -B -ntp test -pl service -Dtest=LargeTableTest -Dterabytes=1000 -DargLine=-Xmx8g
+          cp service/target/large-table.json results/
       - run: (for file in results/*.json; do echo "$file"; echo '```json'; cat "$file"; echo '```'; done) >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
