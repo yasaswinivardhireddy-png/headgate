@@ -15,13 +15,22 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** The store on DynamoDB keeps the same promises as the one in the simulator. */
 class DynamoStoreTest extends StoreContract {
 
+    /** Not the one of the service, whose leader would look after what these tests leave overdue. */
+    private static final String TABLE = "store-test";
+
     private final LocalAws aws = SharedAws.get();
-    private final Store store = new DynamoStore(aws.dynamo(), LocalAws.TABLE, Clock.systemUTC());
+    private final Store store = new DynamoStore(aws.dynamo(), TABLE, Clock.systemUTC());
+
+    @BeforeAll
+    static void createTable() {
+        SharedAws.get().createTable(TABLE);
+    }
 
     @Override
     protected Store store() {
@@ -30,8 +39,8 @@ class DynamoStoreTest extends StoreContract {
 
     @Test
     void seesChangesOfTheCatalogAtOnce() {
-        DynamoCatalog writer = new DynamoCatalog(aws.dynamo(), LocalAws.TABLE);
-        DynamoCatalog reader = new DynamoCatalog(aws.dynamo(), LocalAws.TABLE);
+        DynamoCatalog writer = new DynamoCatalog(aws.dynamo(), TABLE);
+        DynamoCatalog reader = new DynamoCatalog(aws.dynamo(), TABLE);
         LocalDate day = LocalDate.of(2026, 12, 20);
         reader.get();
 
@@ -48,9 +57,9 @@ class DynamoStoreTest extends StoreContract {
     void keepsChangesThatHappenAtTheSameTime() {
         LocalDate day = LocalDate.of(2026, 12, 20);
         IntStream.range(0, 12).parallel().forEach(i ->
-                new DynamoCatalog(aws.dynamo(), LocalAws.TABLE).save(Ads.source("same.time" + i, Grain.DAY, day)));
+                new DynamoCatalog(aws.dynamo(), TABLE).save(Ads.source("same.time" + i, Grain.DAY, day)));
 
-        assertThat(new DynamoCatalog(aws.dynamo(), LocalAws.TABLE).get().all()).extracting(Dataset::id)
+        assertThat(new DynamoCatalog(aws.dynamo(), TABLE).get().all()).extracting(Dataset::id)
                 .containsAll(IntStream.range(0, 12).mapToObj(i -> "same.time" + i).toList());
     }
 }

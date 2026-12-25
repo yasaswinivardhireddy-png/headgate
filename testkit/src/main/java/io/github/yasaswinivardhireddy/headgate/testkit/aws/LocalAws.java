@@ -75,7 +75,7 @@ public final class LocalAws implements AutoCloseable {
                 new String[] {"-inMemory", "-sharedDb", "-disableTelemetry", "-port", Integer.toString(dynamoPort)});
         dynamoServer.start();
         dynamo = client(DynamoDbClient.builder(), "DYNAMODB");
-        createTable();
+        createTable(TABLE);
 
         sqsServer = SQSRestServerBuilder.withInterface("0.0.0.0").withPort(sqsPort).start();
         sqsServer.waitUntilStarted();
@@ -97,8 +97,8 @@ public final class LocalAws implements AutoCloseable {
     }
 
     /** The same keys and index as in the infrastructure module. */
-    private void createTable() {
-        dynamo.createTable(r -> r.tableName(TABLE).billingMode(BillingMode.PAY_PER_REQUEST)
+    public void createTable(String name) {
+        dynamo.createTable(r -> r.tableName(name).billingMode(BillingMode.PAY_PER_REQUEST)
                 .attributeDefinitions(
                         a -> a.attributeName("pk").attributeType(ScalarAttributeType.S),
                         a -> a.attributeName("sk").attributeType(ScalarAttributeType.S),
