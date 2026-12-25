@@ -28,7 +28,8 @@ public final class Intake {
     }
 
     /**
-     * A producer finished a period of a dataset that is not built here. Saying so twice counts once.
+     * A producer finished a period of a dataset that is not built here. Saying so twice counts once, unless the first time did
+     * not end well. Then the data is checked again.
      *
      * <p>The table is asked for its newest snapshot after the partition was read. So when two calls overtake each other, the
      * slower one fails to save, asks again, and never brings back older data.
@@ -38,7 +39,8 @@ public final class Intake {
             Partition now = store.find(id).orElseGet(() -> Partition.unknown(id));
             String snapshot = lake.current(dataset.id())
                     .orElseThrow(() -> new IllegalStateException(dataset.id() + " is still empty."));
-            if (snapshot.equals(now.staged())) {
+            boolean hasEndedBadly = now.state() == State.BLOCKED || now.state() == State.FAILED;
+            if (snapshot.equals(now.staged()) && !hasEndedBadly) {
                 return now;
             }
             try {

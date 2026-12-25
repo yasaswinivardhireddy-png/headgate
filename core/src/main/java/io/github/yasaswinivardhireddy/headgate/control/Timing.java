@@ -10,7 +10,7 @@ import java.time.Duration;
  * @param run      between two looks at a running job
  * @param check    between two looks at a running query
  * @param announce for dependents to be told
- * @param retry    before the first retry of a failed job. Doubles with every attempt
+ * @param retry    before the first retry of a failed job or check. Doubles with every attempt
  * @param patience how long a large job lets smaller ones overtake it
  * @param term     how long a leader stays in charge without extending its term
  */

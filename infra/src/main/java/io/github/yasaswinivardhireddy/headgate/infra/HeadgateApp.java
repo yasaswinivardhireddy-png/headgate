@@ -20,6 +20,7 @@ public final class HeadgateApp {
                 Integer.parseInt(context(app, "maxVcpu", "400")));
         new HeadgateStack(app, "Headgate", StackProps.builder().description("Job management for an advertising data lake").build(), settings);
         app.synth();
+        System.exit(0); // Maven would wait for the process that the CDK runs in.
     }
 
     private static String context(App app, String name, String otherwise) {

@@ -68,11 +68,15 @@ class SimulationTest {
         world.settle();
         assertThat(world.outdated()).as(label).isEmpty();
         world.calmDown();
-        for (int i = 0; i < 5; i++) { // What a person does about builds that failed their checks.
-            List<PartitionId> stuck = world.store.all().stream()
-                    .filter(p -> p.state() == State.BLOCKED || p.state() == State.FAILED).map(Partition::id)
-                    .filter(id -> world.catalog().find(id.dataset()).orElseThrow().isBuiltHere()).toList();
-            stuck.forEach(world::rebuild);
+        for (int i = 0; i < 5; i++) { // What people do about failures.
+            for (Partition partition : List.copyOf(world.store.all())) {
+                boolean isBuiltHere = world.catalog().find(partition.id().dataset()).orElseThrow().isBuiltHere();
+                if (isBuiltHere && (partition.state() == State.BLOCKED || partition.state() == State.FAILED)) {
+                    world.rebuild(partition.id());
+                } else if (partition.state() == State.FAILED) {
+                    world.announceAgain(partition.id());
+                }
+            }
             world.settle();
         }
         List<String> problems = Verdict.of(world);

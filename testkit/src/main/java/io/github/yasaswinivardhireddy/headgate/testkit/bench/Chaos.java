@@ -187,12 +187,12 @@ public final class Chaos {
     }
 
     /**
-     * Waits until nothing is going on any more, and asks for a rebuild of what failed for good, as a person would. States are
-     * read one after the other, so they only count when nothing has changed between two rounds.
+     * Waits until nothing is going on any more. What failed for good is started again, as people would do. States are read one
+     * after the other, so they only count when nothing has changed between two rounds.
      */
     private Map<PartitionId, JsonNode> settle() throws Exception {
         Map<PartitionId, JsonNode> before = Map.of();
-        for (int round = 0; round < 600; round++) {
+        for (int round = 0; round < 200; round++) {
             Map<PartitionId, JsonNode> now = new HashMap<>();
             boolean isBusy = !aws.sqs().getQueueAttributes(r -> r.queueUrl(aws.queueUrl()).attributeNames(
                     QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES, QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES_NOT_VISIBLE))
@@ -205,8 +205,11 @@ public final class Chaos {
                 if (dataset.isBuiltHere() && (state.equals("FAILED") || state.equals("BLOCKED"))) {
                     cluster.rebuild(id, dataset.owner());
                     isBusy = true;
+                } else if (state.equals("FAILED")) {
+                    cluster.arrived(id);
+                    isBusy = true;
                 }
-                isBusy |= !Set.of("AVAILABLE", "WAITING").contains(state) || !isCurrent(id, dataset, partition, now);
+                isBusy |= !Set.of("AVAILABLE", "WAITING", "BLOCKED").contains(state) || !isCurrent(id, dataset, partition, now);
             }
             if (!isBusy && now.equals(before)) {
                 return now;
@@ -241,6 +244,9 @@ public final class Chaos {
             problems.add("%s contains %s instead of %s: %s".formatted(id, visible, expected, partition));
         }
         int version = partition.get("version").asInt();
+        if (partition.get("state").asText().equals("BLOCKED")) {
+            problems.add("The last delivery of " + id + " was good: " + partition); // Builds were asked for again.
+        }
         if (catalog.find(id.dataset()).orElseThrow().isBuiltHere()) {
             Set<String> tokens = new HashSet<>();
             for (int build = 1; build <= 1000; build++) {

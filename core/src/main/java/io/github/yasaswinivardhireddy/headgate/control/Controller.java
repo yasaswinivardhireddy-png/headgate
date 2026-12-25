@@ -39,7 +39,7 @@ import java.util.stream.IntStream;
  */
 public final class Controller {
 
-    private static final int CHECK_ATTEMPTS = 3;
+    private static final int CHECK_ATTEMPTS = 5;
     private static final int COMPARED_PERIODS = 7;
     private static final int NEEDED_PERIODS = 3;
     private static final Duration OLD = Duration.ofDays(1);
@@ -240,8 +240,11 @@ public final class Controller {
                 if (now.queries() >= CHECK_ATTEMPTS) {
                     yield fail(now, "The checks could not run: " + result.message());
                 }
-                save(now, d -> d.query = null);
-                yield true;
+                save(now, d -> {
+                    d.query = null;
+                    d.lookAt = clock.instant().plus(pause(now.queries()));
+                });
+                yield false; // Athena may have a bad moment. The sweeper comes back later.
             }
             case SUCCEEDED -> {
                 List<String> problems = Checks.problems(dataset, result.result(), usualRows(now.id()));
@@ -280,15 +283,19 @@ public final class Controller {
         if (now.attempt() >= dataset.build().maxAttempts()) {
             return fail(now, reason);
         }
-        Duration wait = timing.retry().multipliedBy(1L << Math.min(now.attempt() - 1, 6));
         save(now, d -> {
             d.state = State.QUEUED;
             d.problems = List.of(reason);
             d.queuedAt = clock.instant();
-            d.notBefore = clock.instant().plus(wait);
+            d.notBefore = clock.instant().plus(pause(now.attempt()));
             d.lookAt = null;
         }, held(now));
         return false;
+    }
+
+    /** Twice as long after every failure. */
+    private Duration pause(int failures) {
+        return timing.retry().multipliedBy(1L << Math.min(failures - 1, 6));
     }
 
     private boolean fail(Partition now, String reason) {

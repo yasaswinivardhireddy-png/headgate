@@ -61,7 +61,7 @@ public final class World {
                           double manualFix, double crash, double interrupt, long crashAt, boolean after) {
 
         public static final Trouble NONE = new Trouble(0, 0, 0, 0, 0, 0, 0, 0, 0, false);
-        public static final Trouble PLENTY = new Trouble(0.3, 0.2, 0.15, 0.1, 0.05, 0.05, 0.005, 0.05, 0, false);
+        public static final Trouble PLENTY = new Trouble(0.3, 0.2, 0.15, 0.2, 0.05, 0.05, 0.005, 0.05, 0, false);
 
         public static Trouble crashAt(long call, boolean after) {
             return new Trouble(0, 0, 0, 0, 0, 0, 0, 0, call, after);
@@ -200,6 +200,11 @@ public final class World {
     /** A producer writes a period now and says so. */
     public void arrive(PartitionId id, long content, boolean isBad) {
         lake.write(id, content, isBad);
+        ask(() -> intake.arrived(catalog.find(id.dataset()).orElseThrow(), id));
+    }
+
+    /** A producer says again that a period is there, without having changed it. */
+    public void announceAgain(PartitionId id) {
         ask(() -> intake.arrived(catalog.find(id.dataset()).orElseThrow(), id));
     }
 
@@ -425,7 +430,7 @@ public final class World {
             if (!queryEnds.containsKey(id)) {
                 queryEnds.put(id, now.plusSeconds(2));
                 boolean isBad = lake.read(new PartitionId(dataset.id(), period), snapshot).isBad();
-                boolean fails = !token.endsWith("-2") && chance(trouble.failedQuery());
+                boolean fails = chance(trouble.failedQuery());
                 queries.put(id, fails ? Progress.failed("cluster lost") : Progress.succeeded(List.of(1000L, isBad ? 5L : 0L)));
                 at(queryEnds.get(id), () -> report(new PartitionId(dataset.id(), period)));
             }

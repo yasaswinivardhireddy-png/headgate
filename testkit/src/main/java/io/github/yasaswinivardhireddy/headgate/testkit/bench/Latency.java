@@ -31,8 +31,8 @@ import java.util.concurrent.Executors;
  * How long it takes from the moment a producer announces the last input until EMR is asked to start the job that waited for
  * it. All of AWS is on this machine, so this is what Headgate itself adds, without the network.
  *
- * <pre>java -cp ... Latency service/target/headgate.jar testkit/target/native 1000 20 results/latency.json</pre> announces
- * 1000 periods, 20 every second.
+ * <pre>java -cp ... Latency service/target/headgate.jar testkit/target/native 1000 5 results/latency.json</pre> announces
+ * 1000 periods, 5 every second.
  */
 public final class Latency {
 

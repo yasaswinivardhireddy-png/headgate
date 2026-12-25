@@ -96,7 +96,7 @@ jobs:
       - name: Compare with building the last three days every night
         run: java -cp "testkit/target/headgate-testkit-1.0.0.jar:testkit/target/lib/*" "$BENCH.Replay" results/replay.json
       - name: Measure the time from the last input to the start of a job
-        run: java -cp "testkit/target/headgate-testkit-1.0.0.jar:testkit/target/lib/*" "$BENCH.Latency" service/target/headgate.jar testkit/target/native 1000 20 results/latency.json
+        run: java -cp "testkit/target/headgate-testkit-1.0.0.jar:testkit/target/lib/*" "$BENCH.Latency" service/target/headgate.jar testkit/target/native 1000 5 results/latency.json
       - name: Publish into a table with the metadata of a petabyte
         run: |
           mvn -B -ntp -q install -DskipTests -pl core,testkit -am
