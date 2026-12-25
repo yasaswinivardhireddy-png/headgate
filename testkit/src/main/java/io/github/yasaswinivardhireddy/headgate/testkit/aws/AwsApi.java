@@ -186,8 +186,10 @@ public final class AwsApi implements AutoCloseable {
 
     private static ObjectNode table(String database, JsonNode input, int version) {
         double now = System.currentTimeMillis() / 1000.0;
+        // Amazon's build of Iceberg relies on the last ones.
         return ((ObjectNode) input.deepCopy()).put("DatabaseName", database).put("VersionId", Integer.toString(version))
-                .put("CreateTime", now).put("UpdateTime", now);
+                .put("CreateTime", now).put("UpdateTime", now).put("CatalogId", "000000000000")
+                .put("IsRegisteredWithLakeFormation", false).put("IsMultiDialectView", false).put("IsMaterializedView", false);
     }
 
     private void emr(String application, String run, JsonNode request, ObjectNode answer) {

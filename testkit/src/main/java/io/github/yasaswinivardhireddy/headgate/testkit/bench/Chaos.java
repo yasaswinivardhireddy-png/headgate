@@ -186,8 +186,12 @@ public final class Chaos {
         return null;
     }
 
-    /** Waits until nothing is going on any more, and asks for a rebuild of what failed for good, as a person would. */
+    /**
+     * Waits until nothing is going on any more, and asks for a rebuild of what failed for good, as a person would. States are
+     * read one after the other, so they only count when nothing has changed between two rounds.
+     */
     private Map<PartitionId, JsonNode> settle() throws Exception {
+        Map<PartitionId, JsonNode> before = Map.of();
         for (int round = 0; round < 600; round++) {
             Map<PartitionId, JsonNode> now = new HashMap<>();
             boolean isBusy = !aws.sqs().getQueueAttributes(r -> r.queueUrl(aws.queueUrl()).attributeNames(
@@ -204,10 +208,11 @@ public final class Chaos {
                 }
                 isBusy |= !Set.of("AVAILABLE", "WAITING").contains(state) || !isCurrent(id, dataset, partition, now);
             }
-            if (!isBusy) {
+            if (!isBusy && now.equals(before)) {
                 return now;
             }
-            Thread.sleep(1000);
+            before = isBusy ? Map.of() : now;
+            Thread.sleep(3000); // Longer than any wait in the timing above.
         }
         throw new IllegalStateException("This does not come to rest. See target/chaos-logs.");
     }
