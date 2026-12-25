@@ -70,12 +70,14 @@ class LargeTableTest {
 
     private static Map<String, Object> measure(String name, long terabytes) {
         Dataset dataset = Ads.source(name, Grain.HOUR, LocalDate.of(2024, 12, 1));
-        List<NestedField> columns = new ArrayList<>(List.of(NestedField.required(1, dataset.timeColumn(), Types.TimestampType.withoutZone())));
+        List<NestedField> columns = new ArrayList<>();
+        columns.add(NestedField.required(1, dataset.timeColumn(), Types.TimestampType.withoutZone()));
         IntStream.rangeClosed(2, COLUMNS).forEach(id -> columns.add(NestedField.optional(id, "column" + id, Types.LongType.get())));
         Schema schema = new Schema(columns);
         Catalog catalog = SharedAws.get().catalog();
         Table table = catalog.createTable(TableIdentifier.parse(name), schema,
-                PartitionSpec.builderFor(schema).hour(dataset.timeColumn()).build(), Map.of(TableProperties.WRITE_AUDIT_PUBLISH_ENABLED, "true"));
+                PartitionSpec.builderFor(schema).hour(dataset.timeColumn()).build(),
+                Map.of(TableProperties.WRITE_AUDIT_PUBLISH_ENABLED, "true"));
         int filesPerHour = (int) Math.max(1, terabytes * 1_000_000_000_000L / FILE / HOURS);
         int hours = (int) Math.min(HOURS, terabytes * 1_000_000_000_000L / FILE);
         for (int from = 0; from < hours; from += 24 * 30) { // A commit for every month.

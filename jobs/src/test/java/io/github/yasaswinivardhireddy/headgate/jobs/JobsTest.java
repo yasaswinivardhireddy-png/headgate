@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
 import org.junit.jupiter.api.AfterAll;
@@ -61,7 +65,7 @@ class JobsTest {
         String campaigns = snapshot("ads.campaigns");
         StringBuilder validClicks = new StringBuilder();
         for (String hour : List.of("2026-12-24T00", "2026-12-24T04", "2026-12-24T05", "2026-12-25T00")) {
-            String before = java.time.LocalDateTime.parse(hour + ":00").minusHours(1).toString().substring(0, 13);
+            String before = LocalDateTime.parse(hour + ":00").minusHours(1).toString().substring(0, 13);
             ValidClicks.run(spark, arguments("ads.valid_clicks", hour, "ads.clicks@" + clicks + "=" + before + "," + hour,
                     "ads.impressions@" + impressions + "=" + before + "," + hour));
             validClicks.append(validClicks.isEmpty() ? "" : ",").append(hour);
@@ -128,11 +132,11 @@ class JobsTest {
     }
 
     private static String hours() {
-        return java.util.stream.IntStream.range(0, 24).mapToObj("2026-12-24T%02d"::formatted).collect(java.util.stream.Collectors.joining(","));
+        return IntStream.range(0, 24).mapToObj("2026-12-24T%02d"::formatted).collect(Collectors.joining(","));
     }
 
     private static String[] arguments(String output, String period, String... inputs) {
-        List<String> arguments = new java.util.ArrayList<>(List.of("--output", output, "--period", period, "--token", output + period));
+        List<String> arguments = new ArrayList<>(List.of("--output", output, "--period", period, "--token", output + period));
         for (String input : inputs) {
             arguments.addAll(List.of("--input", input));
         }
@@ -145,7 +149,8 @@ class JobsTest {
 
     /** What Headgate does when the checks have passed. */
     private static void publish(String table) {
-        for (Row staged : sql("SELECT snapshot_id FROM lake." + table + ".snapshots WHERE summary['wap.id'] IS NOT NULL ORDER BY committed_at")) {
+        for (Row staged : sql("SELECT snapshot_id FROM lake." + table + ".snapshots WHERE summary['wap.id'] IS NOT NULL "
+                + "ORDER BY committed_at")) {
             sql("CALL lake.system.cherrypick_snapshot('" + table + "', " + staged.get(0) + ")");
         }
     }

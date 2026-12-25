@@ -37,10 +37,11 @@ class CatalogTest {
                         Catalog catalog = new Catalog(List.of(source("a.a", from, FIRST.minusDays(9)),
                                 built("b.b", to, new Input("a.a", before, after))));
                         List<PartitionId> outputs = Period.parse(to == Grain.DAY ? "2026-12-20" : "2026-12-20T00")
-                                .to(Period.parse(to == Grain.DAY ? "2026-12-30" : "2026-12-30T00")).map(p -> new PartitionId("b.b", p)).toList();
+                                .to(Period.parse(to == Grain.DAY ? "2026-12-30" : "2026-12-30T00"))
+                                .map(p -> new PartitionId("b.b", p)).toList();
                         Period.parse(from == Grain.DAY ? "2026-12-23" : "2026-12-23T00")
-                                .to(Period.parse(from == Grain.DAY ? "2026-12-26" : "2026-12-26T00")).map(p -> new PartitionId("a.a", p))
-                                .forEach(input -> {
+                                .to(Period.parse(from == Grain.DAY ? "2026-12-26" : "2026-12-26T00"))
+                                .map(p -> new PartitionId("a.a", p)).forEach(input -> {
                                     Set<PartitionId> users = outputs.stream().filter(output -> catalog.inputs(output).contains(input))
                                             .collect(Collectors.toSet());
                                     assertThat(Set.copyOf(catalog.dependents(input))).isEqualTo(users);
@@ -71,10 +72,13 @@ class CatalogTest {
     @Test
     void refusesWhatCannotWork() {
         Dataset clicks = source("ads.clicks", Grain.HOUR);
-        refuses("a.a is built from itself", built("a.a", Grain.DAY, new Input("b.b", 0, 0)), built("b.b", Grain.DAY, new Input("a.a", 0, 0)));
+        refuses("a.a is built from itself", built("a.a", Grain.DAY, new Input("b.b", 0, 0)),
+                built("b.b", Grain.DAY, new Input("a.a", 0, 0)));
         refuses("b.b needs a.a, which does not exist", built("b.b", Grain.DAY, new Input("a.a", 0, 0)));
-        refuses("b.b has a period for which there is none of ads.clicks", clicks, built("b.b", Grain.HOUR, new Input("ads.clicks", 0, -1)));
-        refuses("b.b has a period for which there is none of ads.clicks", clicks, built("b.b", Grain.HOUR, new Input("ads.clicks", 1, -1)));
+        refuses("b.b has a period for which there is none of ads.clicks", clicks,
+                built("b.b", Grain.HOUR, new Input("ads.clicks", 0, -1)));
+        refuses("b.b has a period for which there is none of ads.clicks", clicks,
+                built("b.b", Grain.HOUR, new Input("ads.clicks", 1, -1)));
         refuses("clicks is not a table name", source("clicks", Grain.DAY));
         refuses("ads.clicks has an invalid check", with(clicks, new Check(Check.Kind.ALWAYS, "id > 0; DROP TABLE x")));
         refuses("ads.clicks has an invalid check", with(clicks, new Check(Check.Kind.NOT_NULL, "id) OR (1=1")));

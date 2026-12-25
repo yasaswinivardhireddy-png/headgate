@@ -47,7 +47,8 @@ public final class Replay {
     private static final List<Dataset> DATASETS = List.of(
             Ads.source("ads.impressions", Grain.HOUR, FIRST.minusDays(1)), Ads.source("ads.clicks", Grain.HOUR, FIRST.minusDays(1)),
             built("ads.valid_clicks", "traffic", Grain.HOUR, 16, new Input("ads.clicks", 1, 0), new Input("ads.impressions", 1, 0)),
-            built("ads.campaign_daily", "measurement", Grain.DAY, 64, new Input("ads.impressions", 0, 0), new Input("ads.valid_clicks", 0, 1)),
+            built("ads.campaign_daily", "measurement", Grain.DAY, 64, new Input("ads.impressions", 0, 0),
+                    new Input("ads.valid_clicks", 0, 1)),
             built("ads.billing_daily", "billing", Grain.DAY, 16, new Input("ads.campaign_daily", 0, 0)));
 
     private Replay() {

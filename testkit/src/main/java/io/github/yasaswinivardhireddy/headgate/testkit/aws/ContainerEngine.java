@@ -8,8 +8,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -39,7 +41,7 @@ public final class ContainerEngine implements Engine, AutoCloseable {
 
     /** @param catalog where Glue and S3 are, as settings of the Iceberg catalog */
     public void start(Map<String, String> catalog, String warehouse) throws Exception {
-        this.catalog = new java.util.HashMap<>(catalog);
+        this.catalog = new HashMap<>(catalog);
         this.catalog.put("warehouse", warehouse);
         this.catalog.put("catalog-impl", "org.apache.iceberg.aws.glue.GlueCatalog");
         this.catalog.put("io-impl", "org.apache.iceberg.aws.s3.S3FileIO");
@@ -58,7 +60,7 @@ public final class ContainerEngine implements Engine, AutoCloseable {
                 s3.aws-access-key=local
                 s3.aws-secret-key=local
                 """.formatted(catalog.get("glue.endpoint"), catalog.get("s3.endpoint")));
-        Files.setPosixFilePermissions(properties, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+        Files.setPosixFilePermissions(properties, PosixFilePermissions.fromString("rw-r--r--"));
         execute("trino", List.of("docker", "run", "-d", "--name", "headgate-trino", "--network", "host",
                 "-v", properties + ":/etc/trino/catalog/lake.properties:ro", TRINO));
         for (int i = 0; ; i++) {

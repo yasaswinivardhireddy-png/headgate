@@ -58,7 +58,8 @@ class HeadgateStackTest {
     @Test
     void hearsWhenJobsAndChecksEnd() {
         template.hasResourceProperties("AWS::Events::Rule", Map.of("EventPattern", Match.objectLike(Map.of(
-                "source", List.of("aws.emr-serverless"), "detail", Match.objectLike(Map.of("state", List.of("SUCCESS", "FAILED", "CANCELLED")))))));
+                "source", List.of("aws.emr-serverless"),
+                "detail", Match.objectLike(Map.of("state", List.of("SUCCESS", "FAILED", "CANCELLED")))))));
         template.hasResourceProperties("AWS::Events::Rule", Map.of("EventPattern", Match.objectLike(Map.of(
                 "source", List.of("aws.athena"), "detail", Map.of("workgroupName", List.of("headgate"), "currentState",
                         List.of("SUCCEEDED", "FAILED", "CANCELLED"))))));
@@ -74,9 +75,10 @@ class HeadgateStackTest {
 
     @Test
     void onlyLetsTheControllerPassTheRoleOfTheJobs() {
-        template.hasResourceProperties("AWS::IAM::Policy", Map.of("PolicyDocument", Match.objectLike(Map.of("Statement", Match.arrayWith(List.of(
-                Match.objectLike(Map.of("Action", "iam:PassRole", "Condition",
-                        Map.of("StringEquals", Map.of("iam:PassedToService", "emr-serverless.amazonaws.com"))))))))));
+        Object statement = Match.objectLike(Map.of("Action", "iam:PassRole", "Condition",
+                Map.of("StringEquals", Map.of("iam:PassedToService", "emr-serverless.amazonaws.com"))));
+        template.hasResourceProperties("AWS::IAM::Policy", Map.of("PolicyDocument",
+                Match.objectLike(Map.of("Statement", Match.arrayWith(List.of(statement))))));
     }
 
     @Test

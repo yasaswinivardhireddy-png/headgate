@@ -49,7 +49,8 @@ class SimulationTest {
             dataset.firstPeriod().to(last)
                     .forEach(period -> {
                         PartitionId id = new PartitionId(dataset.id(), period);
-                        Instant at = isBackfill ? START.plusSeconds(random.nextInt(600)) : period.completeAt().plusSeconds(random.nextInt(3600));
+                        Instant at = isBackfill ? START.plusSeconds(random.nextInt(600))
+                                : period.completeAt().plusSeconds(random.nextInt(3600));
                         if (random.nextInt(10) == 0) {
                             world.at(at, () -> world.arrive(id, random.nextLong(), true));
                             at = at.plus(Duration.ofHours(random.nextInt(5)));

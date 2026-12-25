@@ -156,7 +156,8 @@ public final class HeadgateStack extends Stack {
         listenToEvents();
 
         Vpc vpc = Vpc.Builder.create(this, "Network").maxAzs(2).natGateways(1)
-                .gatewayEndpoints(Map.of("S3", endpoint(GatewayVpcEndpointAwsService.S3), "Dynamo", endpoint(GatewayVpcEndpointAwsService.DYNAMODB)))
+                .gatewayEndpoints(Map.of("S3", endpoint(GatewayVpcEndpointAwsService.S3),
+                        "Dynamo", endpoint(GatewayVpcEndpointAwsService.DYNAMODB)))
                 .flowLogs(Map.of("All", FlowLogOptions.builder().build())).build();
         Cluster cluster = Cluster.Builder.create(this, "Cluster").vpc(vpc).containerInsightsV2(ContainerInsights.ENABLED)
                 .defaultCloudMapNamespace(CloudMapNamespaceOptions.builder().name("headgate.internal").build()).build();
@@ -195,7 +196,8 @@ public final class HeadgateStack extends Stack {
                 .portMappings(List.of(PortMapping.builder().containerPort(PORT).build()))
                 .environment(Map.ofEntries(Map.entry("SPRING_PROFILES_ACTIVE", role),
                         Map.entry("HEADGATE_TABLE", table.getTableName()), Map.entry("HEADGATE_QUEUE_URL", hints.getQueueUrl()),
-                        Map.entry("HEADGATE_APPLICATION", spark.getAttrApplicationId()), Map.entry("HEADGATE_JOB_ROLE", jobRole.getRoleArn()),
+                        Map.entry("HEADGATE_APPLICATION", spark.getAttrApplicationId()),
+                        Map.entry("HEADGATE_JOB_ROLE", jobRole.getRoleArn()),
                         Map.entry("HEADGATE_WORKGROUP", "headgate"), Map.entry("HEADGATE_MAX_VCPU", Integer.toString(settings.maxVcpu())),
                         Map.entry("HEADGATE_WAREHOUSE", "s3://" + lake.getBucketName() + "/warehouse"))).build());
         FargateService.Builder service = FargateService.Builder.create(this, id).cluster(cluster).taskDefinition(task)
@@ -224,7 +226,8 @@ public final class HeadgateStack extends Stack {
         controller.addToPrincipalPolicy(allow(List.of("emr-serverless:GetJobRun"), spark.getAttrArn() + "/jobruns/*"));
         controller.addToPrincipalPolicy(allow(List.of("athena:StartQueryExecution", "athena:GetQueryExecution", "athena:GetQueryResults"),
                 formatArn(ArnComponents.builder().service("athena").resource("workgroup").resourceName("headgate").build())));
-        controller.addToPrincipalPolicy(PolicyStatement.Builder.create().actions(List.of("iam:PassRole")).resources(List.of(jobRole.getRoleArn()))
+        controller.addToPrincipalPolicy(PolicyStatement.Builder.create().actions(List.of("iam:PassRole"))
+                .resources(List.of(jobRole.getRoleArn()))
                 .conditions(Map.of("StringEquals", Map.of("iam:PassedToService", "emr-serverless.amazonaws.com"))).build());
     }
 
@@ -237,7 +240,8 @@ public final class HeadgateStack extends Stack {
                 .createDefaultStage(false).build();
         gateway.addRoutes(AddRoutesOptions.builder().path("/v1/{proxy+}").methods(List.of(HttpMethod.GET, HttpMethod.PUT, HttpMethod.POST))
                 .integration(HttpServiceDiscoveryIntegration.Builder.create("Service", api.getCloudMapService()).vpcLink(link)
-                        .parameterMapping(new ParameterMapping().overwriteHeader("x-caller-arn", MappingValue.contextVariable("identity.userArn")))
+                        .parameterMapping(new ParameterMapping().overwriteHeader("x-caller-arn",
+                                MappingValue.contextVariable("identity.userArn")))
                         .build()).build());
         HttpStage.Builder.create(this, "Stage").httpApi(gateway).stageName("$default").autoDeploy(true)
                 .accessLogSettings(new AccessLogs(new LogGroupLogDestination(
@@ -247,7 +251,8 @@ public final class HeadgateStack extends Stack {
 
     private void watch() {
         Topic topic = Topic.Builder.create(this, "Alarms").enforceSsl(true).build();
-        Metric late = Metric.Builder.create().namespace(NAMESPACE).metricName("LatePeriods").statistic("Maximum").period(Duration.minutes(5)).build();
+        Metric late = Metric.Builder.create().namespace(NAMESPACE).metricName("LatePeriods").statistic("Maximum")
+                .period(Duration.minutes(5)).build();
         List.of(
                 // Missing numbers mean that no leader is at work, which is worse than data that is late.
                 alarm("DataIsLate", late, 0, 3, TreatMissingData.BREACHING, "Some data is late. GET /v1/datasets/{id}/health says why."),
@@ -263,7 +268,8 @@ public final class HeadgateStack extends Stack {
 
     private Alarm alarm(String id, IMetric metric, int threshold, int periods, TreatMissingData missing, String description) {
         return Alarm.Builder.create(this, id).metric(metric).threshold(threshold).evaluationPeriods(periods)
-                .comparisonOperator(ComparisonOperator.GREATER_THAN_THRESHOLD).treatMissingData(missing).alarmDescription(description).build();
+                .comparisonOperator(ComparisonOperator.GREATER_THAN_THRESHOLD).treatMissingData(missing)
+                .alarmDescription(description).build();
     }
 
     /** One line for every dataset, also for those that are defined later. */
@@ -275,10 +281,11 @@ public final class HeadgateStack extends Stack {
     /** What cdk-nag warns about and is meant to be like this. */
     private void acknowledge() {
         Validations.of(this).acknowledge(
-                accepted("AwsSolutions-IAM5", "Wildcards stand for objects in one bucket, tables of one database, runs of one application and "
-                        + "indexes of one table. Only the login to ECR has no resource."),
+                accepted("AwsSolutions-IAM5", "Wildcards stand for objects in one bucket, tables of one database, runs of one "
+                        + "application and indexes of one table. Only the login to ECR has no resource."),
                 accepted("AwsSolutions-S1", "Who reads the lake is recorded by CloudTrail data events, for the whole account."),
-                accepted("AwsSolutions-ECS2", "The variables are names and addresses. There are no secrets, because every call is signed with a role."));
+                accepted("AwsSolutions-ECS2", "The variables are names and addresses. There are no secrets, because every call is "
+                        + "signed with a role."));
     }
 
     private static Acknowledgment accepted(String rule, String reason) {
@@ -291,7 +298,8 @@ public final class HeadgateStack extends Stack {
     }
 
     private PolicyStatement tables(String... actions) {
-        return allow(List.of(actions), glue("catalog", null), glue("database", settings.database()), glue("table", settings.database() + "/*"));
+        return allow(List.of(actions), glue("catalog", null), glue("database", settings.database()),
+                glue("table", settings.database() + "/*"));
     }
 
     private String glue(String resource, String name) {

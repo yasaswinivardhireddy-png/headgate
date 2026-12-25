@@ -12,6 +12,7 @@ import io.github.yasaswinivardhireddy.headgate.port.Store.Capacity;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -55,7 +56,7 @@ public abstract class StoreContract {
             d.rows = 5_000_000_000L;
             d.bytes = 1L << 40;
             d.files = 4096;
-            d.builtFrom = new TreeMap<>(java.util.Map.of("ads.clicks/2026-12-24T05", "1@77"));
+            d.builtFrom = new TreeMap<>(Map.of("ads.clicks/2026-12-24T05", "1@77"));
             d.jobRun = "run-" + dataset;
             d.problems = List.of("at is never null: not for 3 of 5 rows");
             d.lookAt = NOON.plusMillis(1);

@@ -45,8 +45,8 @@ public final class Latency {
     public static void main(String[] args) {
         try {
             Path logs = Files.createDirectories(Path.of("target/latency-logs"));
-            try (LocalAws aws = new LocalAws(Path.of(args[1]).toAbsolutePath(), "localhost", tables -> new PretendEngine(tables, Duration.ZERO),
-                    Faults.NONE)) {
+            try (LocalAws aws = new LocalAws(Path.of(args[1]).toAbsolutePath(), "localhost",
+                    tables -> new PretendEngine(tables, Duration.ZERO), Faults.NONE)) {
                 Map<String, String> environment = new HashMap<>(aws.environment());
                 environment.put("SPRING_APPLICATION_JSON",
                         "{\"headgate\": {\"max-vcpu\": 8000, \"catalog\": {\"s3.path-style-access\": \"true\"}}}");

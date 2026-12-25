@@ -16,8 +16,9 @@ public final class HeadgateApp {
     public static void main(String[] args) {
         App app = new App();
         Validations.of(app).addPlugins(new AwsSolutionsChecks(app));
-        new HeadgateStack(app, "Headgate", StackProps.builder().description("Job management for an advertising data lake").build(),
-                new Settings(context(app, "version", "1.0.0"), context(app, "database", "ads"), Integer.parseInt(context(app, "maxVcpu", "400"))));
+        Settings settings = new Settings(context(app, "version", "1.0.0"), context(app, "database", "ads"),
+                Integer.parseInt(context(app, "maxVcpu", "400")));
+        new HeadgateStack(app, "Headgate", StackProps.builder().description("Job management for an advertising data lake").build(), settings);
         app.synth();
     }
 

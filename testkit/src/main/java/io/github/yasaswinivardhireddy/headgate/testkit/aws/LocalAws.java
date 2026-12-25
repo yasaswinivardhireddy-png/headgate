@@ -4,6 +4,7 @@ import io.github.yasaswinivardhireddy.headgate.testkit.aws.AwsApi.Faults;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -106,7 +107,8 @@ public final class LocalAws implements AutoCloseable {
                         a -> a.attributeName("openAt").attributeType(ScalarAttributeType.N))
                 .keySchema(k -> k.attributeName("pk").keyType(KeyType.HASH), k -> k.attributeName("sk").keyType(KeyType.RANGE))
                 .globalSecondaryIndexes(i -> i.indexName("open")
-                        .keySchema(k -> k.attributeName("openKey").keyType(KeyType.HASH), k -> k.attributeName("openAt").keyType(KeyType.RANGE))
+                        .keySchema(k -> k.attributeName("openKey").keyType(KeyType.HASH),
+                                k -> k.attributeName("openAt").keyType(KeyType.RANGE))
                         .projection(p -> p.projectionType(ProjectionType.ALL))));
     }
 
@@ -144,7 +146,7 @@ public final class LocalAws implements AutoCloseable {
         thread.start();
         for (int i = 0; ; i++) {
             try {
-                new java.net.Socket("localhost", port).close();
+                new Socket("localhost", port).close();
                 System.setOut(out); // S3Proxy sends both to its log.
                 System.setErr(err);
                 return;

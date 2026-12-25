@@ -12,6 +12,7 @@ import io.github.yasaswinivardhireddy.headgate.model.Grain;
 import io.github.yasaswinivardhireddy.headgate.testkit.Ads;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.BeforeAll;
@@ -33,7 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class ServiceTest {
 
-    private static final LocalDate DAY = LocalDate.now(java.time.ZoneOffset.UTC).minusDays(3);
+    private static final LocalDate DAY = LocalDate.now(ZoneOffset.UTC).minusDays(3);
     private static final LocalAws AWS = SharedAws.get();
     private static final PretendEngine LAKE = (PretendEngine) AWS.engine();
 
@@ -95,7 +96,8 @@ class ServiceTest {
         JsonNode health = get("/v1/datasets/svc.billing/health").getBody();
         assertThat(health.get("quality").asDouble()).isEqualTo(1);
         assertThat(health.get("late").size()).as("yesterday is due an hour after midnight").isBetween(1, 2);
-        assertThat(health.get("late").get(0).get("cause").asText()).isEqualTo("svc.clicks/" + DAY.plusDays(1) + " has not arrived from ingest.");
+        assertThat(health.get("late").get(0).get("cause").asText())
+                .isEqualTo("svc.clicks/" + DAY.plusDays(1) + " has not arrived from ingest.");
     }
 
     @Test

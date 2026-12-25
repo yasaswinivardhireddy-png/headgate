@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -179,7 +180,7 @@ class DatasetApi {
         if (period.grain() != dataset.grain() || period.compareTo(dataset.firstPeriod()) < 0
                 || period.completeAt().isAfter(clock.instant())) {
             throw new IllegalArgumentException("%s has one period per %s, from %s until now.".formatted(dataset.id(),
-                    dataset.grain().name().toLowerCase(java.util.Locale.ROOT), dataset.firstPeriod()));
+                    dataset.grain().name().toLowerCase(Locale.ROOT), dataset.firstPeriod()));
         }
         return new PartitionId(dataset.id(), period);
     }

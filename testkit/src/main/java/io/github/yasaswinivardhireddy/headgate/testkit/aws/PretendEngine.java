@@ -7,6 +7,7 @@ import io.github.yasaswinivardhireddy.headgate.model.Period;
 import io.github.yasaswinivardhireddy.headgate.testkit.Oracle;
 import java.io.IOException;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -94,7 +95,8 @@ public final class PretendEngine implements Engine {
             throw new IllegalArgumentException("Not a check: " + sql);
         }
         String time = parts.group(4).replace(' ', 'T');
-        PartitionId id = new PartitionId(parts.group(1) + "." + parts.group(2), Period.parse(time.substring(0, time.length() > 10 ? 13 : 10)));
+        Period period = Period.parse(time.substring(0, time.length() > 10 ? 13 : 10));
+        PartitionId id = new PartitionId(parts.group(1) + "." + parts.group(2), period);
         Matcher file = file(id, Long.valueOf(parts.group(3))).orElseThrow();
         return List.of("1000", file.group(2) == null ? "0" : "5");
     }
@@ -137,7 +139,7 @@ public final class PretendEngine implements Engine {
         Table table = catalog.loadTable(TableIdentifier.parse(id.dataset()));
         GenericRecord partition = GenericRecord.create(table.spec().partitionType());
         ChronoUnit unit = id.period().grain().unit();
-        long number = unit.between(java.time.LocalDateTime.ofEpochSecond(0, 0, ZoneOffset.UTC), id.period().start());
+        long number = unit.between(LocalDateTime.ofEpochSecond(0, 0, ZoneOffset.UTC), id.period().start());
         partition.set(0, (int) number);
         DataFile file = DataFiles.builder(table.spec()).withPartition(partition).withFormat("parquet").withRecordCount(1000)
                 .withPath("%s/data/%s/content%d%s.parquet".formatted(table.location(), UUID.randomUUID(), content, isBad ? "bad" : ""))

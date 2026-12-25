@@ -20,7 +20,8 @@ import java.util.function.Predicate;
  * The whole way from ad events to bills with real engines: Spark in the image of EMR Serverless, and Trino for Athena. Every
  * bill is compared with a query over the raw events. Then an hour is corrected, and another one is delivered twice.
  *
- * <pre>java -cp ... EndToEnd service/target/headgate.jar testkit/target/native jobs/target/headgate-jobs.jar examples results/end-to-end.json</pre>
+ * <pre>java -cp ... EndToEnd service/target/headgate.jar testkit/target/native jobs/target/headgate-jobs.jar examples
+ * results/end-to-end.json</pre>
  */
 public final class EndToEnd {
 
@@ -105,8 +106,9 @@ public final class EndToEnd {
 
         // A correction: some clicks of one hour turn out to be fraud.
         int before = aws.api().jobs().size();
-        engine.rows("DELETE FROM ads.clicks WHERE event_time >= TIMESTAMP '%1$s 05:00:00' AND event_time < TIMESTAMP '%1$s 06:00:00' AND click_id LIKE '%%7-1'".formatted(DAY));
-        cluster.arrived(PartitionId.parse("ads.clicks/" + DAY + "T05"));
+        PartitionId five = PartitionId.parse("ads.clicks/" + DAY + "T05");
+        engine.rows("DELETE FROM ads.clicks WHERE " + within(five.period()) + " AND click_id LIKE '%7-1'");
+        cluster.arrived(five);
         await(BILLS, partition -> partition.get("version").asInt() == 2);
         List<List<String>> corrected = compare(result, "advertisers_billed_again");
         require(!corrected.equals(bills), "The correction changed nothing");
@@ -114,7 +116,7 @@ public final class EndToEnd {
 
         // An hour of clicks is delivered twice. The check finds it, and nobody downstream notices.
         PartitionId six = PartitionId.parse("ads.clicks/" + DAY + "T06");
-        engine.rows("INSERT INTO ads.clicks SELECT * FROM ads.clicks WHERE event_time >= TIMESTAMP '%1$s 06:00:00' AND event_time < TIMESTAMP '%1$s 07:00:00'".formatted(DAY));
+        engine.rows("INSERT INTO ads.clicks SELECT * FROM ads.clicks WHERE " + within(six.period()));
         cluster.arrived(six);
         JsonNode blocked = await(six, partition -> partition.get("state").asText().equals("BLOCKED"));
         result.put("duplicate_delivery", blocked.get("problems").get(0).asText());
@@ -126,9 +128,15 @@ public final class EndToEnd {
     private List<List<String>> compare(Map<String, Object> result, String name) throws Exception {
         List<List<String>> bills = engine.rows(ACTUAL);
         List<List<String>> expected = engine.rows(EXPECTED);
-        require(!bills.isEmpty() && bills.equals(expected), "Bills differ: " + bills.stream().filter(bill -> !expected.contains(bill)).limit(5).toList());
+        List<List<String>> wrong = bills.stream().filter(bill -> !expected.contains(bill)).limit(5).toList();
+        require(!bills.isEmpty() && bills.equals(expected), bills.size() + " bills instead of " + expected.size() + ", wrong: " + wrong);
         result.put(name, bills.size());
         return bills;
+    }
+
+    private static String within(Period hour) {
+        return "event_time >= TIMESTAMP '%s:00:00' AND event_time < TIMESTAMP '%s:00:00'".formatted(hour.toString().replace('T', ' '),
+                hour.plus(1).toString().replace('T', ' '));
     }
 
     private JsonNode await(PartitionId id, Predicate<JsonNode> condition) throws Exception {

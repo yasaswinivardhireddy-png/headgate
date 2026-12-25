@@ -61,7 +61,7 @@ public final class World {
                           double manualFix, double crash, double interrupt, long crashAt, boolean after) {
 
         public static final Trouble NONE = new Trouble(0, 0, 0, 0, 0, 0, 0, 0, 0, false);
-        public static final Trouble PLENTY = new Trouble(0.3, 0.2, 0.15, 0.1, 0.05, 0.05, 0.005, 0.1, 0, false);
+        public static final Trouble PLENTY = new Trouble(0.3, 0.2, 0.15, 0.1, 0.05, 0.05, 0.005, 0.05, 0, false);
 
         public static Trouble crashAt(long call, boolean after) {
             return new Trouble(0, 0, 0, 0, 0, 0, 0, 0, call, after);
@@ -338,6 +338,7 @@ public final class World {
             } catch (InvocationTargetException e) {
                 throw e.getCause();
             }
+            require(store.capacityInUse().values().stream().mapToInt(Integer::intValue).sum() <= limit, "more than %d vCPU reserved", limit);
             if (call == trouble.crashAt() && trouble.after() || chance(trouble.crash() / 2)) {
                 throw new Crash();
             }
@@ -345,8 +346,14 @@ public final class World {
         });
     }
 
-    /** Someone else gets a turn: a job ends, a producer calls, or another instance that may still believe to be the leader. */
+    /** Others get a few turns: a job ends, a producer calls, or another instance does something. */
     private void interrupt() {
+        for (int turns = 1 + random.nextInt(4); turns > 0; turns--) {
+            takeTurn();
+        }
+    }
+
+    private void takeTurn() {
         int choice = random.nextInt(10);
         if (choice == 0 && !events.isEmpty() && events.peek().at().isBefore(now.plusSeconds(60))) {
             events.poll().action().run();

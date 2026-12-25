@@ -74,6 +74,7 @@ public final class AwsApi implements AutoCloseable {
         }
     }
 
+    private static final int WORKER_VCPU = 4;
     private static final JsonMapper JSON = new JsonMapper();
     private static final Pattern RUNS = Pattern.compile("/applications/([^/]+)/jobruns(?:/([^/]+))?");
     private static final Pattern QUERIES = Pattern.compile("/query-executions(?:/([^/]+)(/results)?)?");
@@ -210,13 +211,14 @@ public final class AwsApi implements AutoCloseable {
         Engine.Job job = new Engine.Job(submit.path("entryPoint").asText(), arguments, submit.path("sparkSubmitParameters").asText());
         String id = tokens.computeIfAbsent("job " + token, key -> {
             Matcher executors = EXECUTORS.matcher(job.settings());
-            Work started = new Work("run" + ids.incrementAndGet(), token, executors.find() ? 4 + 4 * Integer.parseInt(executors.group(1)) : 0,
-                    Oracle.output(arguments));
+            int vcpu = executors.find() ? WORKER_VCPU * (1 + Integer.parseInt(executors.group(1))) : 0;
+            Work started = new Work("run" + ids.incrementAndGet(), token, vcpu, Oracle.output(arguments));
             begin(started);
             workers.execute(() -> perform(started, faults.failedJob(), () -> engine.run(job)));
             return started.id;
         });
-        answer.put("jobRunId", id).put("arn", "arn:aws:emr-serverless:us-east-1:000000000000:/applications/" + application + "/jobruns/" + id);
+        answer.put("jobRunId", id)
+                .put("arn", "arn:aws:emr-serverless:us-east-1:000000000000:/applications/" + application + "/jobruns/" + id);
     }
 
     private void athena(String id, boolean wantsResult, JsonNode request, ObjectNode answer) {
