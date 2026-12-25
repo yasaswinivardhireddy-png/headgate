@@ -70,7 +70,7 @@ They have not been measured on AWS: see [what is real and what is emulated](#wha
 | Everywhere? | A simulation kills an instance before and after every single call to the outside, at **22,238 points**. Then come 5,000 random lakes with 600,000 jobs in which everything goes wrong at once. All end up as if nothing had happened. |
 | Are the bills right? | 5 million impressions and 108,892 clicks become 200 bills with Spark in Amazon's EMR image, and **all 200 equal a query over the raw events**. A corrected hour rebuilds 4 partitions instead of 27, and the new bills are out within a minute. An hour that is delivered twice is stopped. |
 | What does it save? | **54% of the compute** compared with building the last three days every night, in simulated months in which 2% of all hours are corrected later ([details](#what-rebuilding-less-saves)). |
-| How fast does a job start? | 130 ms (median) and 0.4 s (99th percentile) after its last input was announced, at 20 announcements a second. |
+| How fast does a job start? | 81 ms (median) and 132 ms (99th percentile) after its last input was announced, at 5 announcements a second. |
 | What if the lake grows? | Publishing an hour takes 0.4 s in a table with the metadata of **a petabyte** (1.9 million files), and 0.3 s in one a thousand times smaller. |
 
 ## How it works
@@ -123,7 +123,9 @@ The same controller runs in three worlds.
    uses, and the checks run on Trino, which Athena is built on.
 
 I also planted 12 bugs to see whether the simulation finds them. It missed 3 at first: one because the test only looked at the
-very end, two because the simulated world was too gentle. Now it finds all of them.
+very end, two because the simulated world was too gentle. Now it finds all of them. The kill test found a bug of mine: a source
+whose check failed three times in a row stayed failed until its table changed. Checks now wait longer between attempts, and
+announcing a period again checks it again.
 
 ## What rebuilding less saves
 
