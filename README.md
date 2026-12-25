@@ -67,11 +67,11 @@ They have not been measured on AWS: see [what is real and what is emulated](#wha
 | Question | Result |
 |---|---|
 | Does it survive crashes? | The service was killed with SIGKILL **40 times** while data arrived, 20% of all events were lost, 20% came twice, and 10% of jobs and checks failed. **Every one of 210 partitions was right in the end**, and every version was published exactly once. |
-| Everywhere? | A simulation kills an instance before and after every single call to the outside, at **22,238 points**. Then come 500 random lakes with 60,000 jobs in which everything goes wrong at once. All end up as if nothing had happened. |
-| Are the numbers right? | 5 million impressions become 200 bills with Spark on Amazon's EMR image, and all of them equal a query over the raw events. A corrected hour rebuilds 4 partitions, not the whole day. An hour that is delivered twice is stopped. |
+| Everywhere? | A simulation kills an instance before and after every single call to the outside, at **22,238 points**. Then come 5,000 random lakes with 600,000 jobs in which everything goes wrong at once. All end up as if nothing had happened. |
+| Are the bills right? | 5 million impressions and 108,892 clicks become 200 bills with Spark in Amazon's EMR image, and **all 200 equal a query over the raw events**. A corrected hour rebuilds 4 partitions instead of 27, and the new bills are out within a minute. An hour that is delivered twice is stopped. |
 | What does it save? | **54% of the compute** compared with building the last three days every night, in simulated months in which 2% of all hours are corrected later ([details](#what-rebuilding-less-saves)). |
 | How fast does a job start? | 130 ms (median) and 0.4 s (99th percentile) after its last input was announced, at 20 announcements a second. |
-| What if the lake grows? | Publishing an hour takes 0.5 s in a table with the metadata of **a petabyte** (1.9 million files), and 0.2 s in one a thousand times smaller. |
+| What if the lake grows? | Publishing an hour takes 0.4 s in a table with the metadata of **a petabyte** (1.9 million files), and 0.3 s in one a thousand times smaller. |
 
 ## How it works
 
@@ -82,8 +82,8 @@ EMR or Athena, only says which partition to look at. What to do next follows fro
 Athena and Iceberg. A lost event costs a minute, because a sweeper looks at everything that is overdue. A repeated one costs
 nothing.
 
-**Exactly once.** Every build has a token, and every step carries it. EMR and Athena ignore a second request with the same token,
-and Iceberg stores it in the snapshot. So an instance can die at any point, and the next one simply does the step again. Two
+**Exactly once.** Every build has a token, and every step carries it. EMR and Athena answer a second request with the same token
+with the first run, and Iceberg stores it in the snapshot. So an instance can die at any point, and the next one simply does the step again. Two
 instances cannot overwrite each other, because every write to DynamoDB depends on the revision that was read.
 
 **Nobody sees unchecked data** ([`IcebergLake`](service/src/main/java/io/github/yasaswinivardhireddy/headgate/service/aws/IcebergLake.java)). A job writes a
@@ -180,7 +180,7 @@ account. There, every call takes some milliseconds longer, and a cold Spark appl
 
 - Hours and days in UTC, nothing else. A dataset has one partition per period.
 - Producers write their tables directly. Checks protect what is built from them, not people who read them before.
-- Iceberg sometimes merges metadata while it commits. In a petabyte table, that one publish took up to 20 s.
+- Iceberg sometimes merges metadata while it commits. In a petabyte table, one such publish took 20 s.
 - Snapshots must be kept as long as a build may need them. For older periods, announce them again.
 
 [MIT](LICENSE)
